@@ -7,7 +7,7 @@ const categorySchema = new mongoose.Schema(
     userId: { type: ObjectId, ref: 'User', required: true },
     name: { type: String, required: true, trim: true, maxlength: 40 },
     icon: { type: String, required: true },
-    type: { type: String, enum: ['expense', 'income'], required: true },
+    type: { type: String, enum: ['expense'], default: 'expense', required: true },
     color: { type: String, required: true },
   },
   { timestamps: true },

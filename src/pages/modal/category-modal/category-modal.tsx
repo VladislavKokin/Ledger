@@ -55,12 +55,11 @@ type Picker = 'icon' | 'color'
 
 type CategoryModalProps = {
     isOpen: boolean
-    type: 'expense' | 'income'
     category?: Category | null
     onClose: () => void
 }
 
-export const CategoryModal = ({ isOpen, onClose, type, category = null }: CategoryModalProps) => {
+export const CategoryModal = ({ isOpen, onClose, category = null }: CategoryModalProps) => {
     const [icon, setIcon] = useState<IconName>(() =>
         category?.icon && Object.hasOwn(ICONS, category.icon) ? category.icon as IconName : 'cart',
     )
@@ -98,7 +97,7 @@ export const CategoryModal = ({ isOpen, onClose, type, category = null }: Catego
             if (category) {
                 await updateCategory({ id: category.id, data: { name, icon, color } }).unwrap()
             } else {
-                await createCategory({ name, icon, color, type }).unwrap()
+                await createCategory({ name, icon, color }).unwrap()
             }
             onClose()
         } catch {

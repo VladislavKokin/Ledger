@@ -1,6 +1,16 @@
-import { useState } from 'react'
+import { useState, type SubmitEvent } from 'react'
+import { Link } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
-import { getErrorMessage, useGetCategoriesQuery } from '../../../../shared/api'
+import {
+    getErrorMessage,
+    useCreateOperationMutation,
+    useGetAccountsQuery,
+    useGetCategoriesQuery,
+    type CreateOperationData,
+    type OperationType,
+} from '../../../../shared/api'
+import { getToday } from '../../../../shared/lib/format'
+import { ROUTES } from '../../../../shared/routes/routes'
 import { Modal } from '../../../../shared/ui/Modal/Modal'
 import form from '../modal.module.css'
 import styles from './operation-modal.module.css'
@@ -10,38 +20,95 @@ type OperationModalProps = {
     onClose: () => void
 }
 
-type OperationType = 'expense' | 'income'
-const accountExamples = ['Основная карта', 'Кошелёк', 'Накопительный'] as const
-
 export const OperationModal = ({ isOpen, onClose }: OperationModalProps) => {
     const [operationType, setOperationType] = useState<OperationType>('expense')
     const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
-    const [selectedAccount, setSelectedAccount] = useState<string>(accountExamples[0])
+    const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null)
     const [amount, setAmount] = useState('')
+    const [date, setDate] = useState(getToday)
     const [comment, setComment] = useState('')
-    const { data, error, isLoading } = useGetCategoriesQuery(undefined, { skip: !isOpen })
-    const categories = data?.categories.filter((category) => category.type === 'expense') ?? []
-    const selectedCategory = categories.find((category) => category.id === selectedCategoryId) ?? categories[0]
+    const [validationError, setValidationError] = useState('')
+    const isExpense = operationType === 'expense'
+    const categoriesQuery = useGetCategoriesQuery(undefined, { skip: !isOpen || !isExpense })
+    const accountsQuery = useGetAccountsQuery(undefined, { skip: !isOpen })
+    const [createOperation, createState] = useCreateOperationMutation()
+
+    const categories = categoriesQuery.data?.categories.filter((category) => category.type === 'expense') ?? []
+    const accounts = accountsQuery.data?.accounts ?? []
+    const selectedCategory = selectedCategoryId === null
+        ? categories[0]
+        : categories.find((category) => category.id === selectedCategoryId)
+    const selectedAccount = selectedAccountId === null
+        ? accounts[0]
+        : accounts.find((account) => account.id === selectedAccountId)
     const offset = operationType === 'income' ? 16 : -16
+    const isSaving = createState.isLoading
+    const canSubmit = !isSaving && !accountsQuery.isLoading && !accountsQuery.error && selectedAccount
+        && (!isExpense || (!categoriesQuery.isLoading && !categoriesQuery.error && selectedCategory))
 
     const selectOperationType = (type: OperationType) => {
         setOperationType(type)
         setSelectedCategoryId(null)
-        setSelectedAccount(accountExamples[0])
+        setValidationError('')
+        createState.reset()
+    }
+
+    const resetAndClose = () => {
+        setOperationType('expense')
+        setSelectedCategoryId(null)
+        setSelectedAccountId(null)
+        setAmount('')
+        setDate(getToday())
+        setComment('')
+        setValidationError('')
+        createState.reset()
+        onClose()
     }
 
     const handleClose = () => {
-        setOperationType('expense')
-        setSelectedCategoryId(null)
-        setSelectedAccount(accountExamples[0])
-        setAmount('')
-        setComment('')
-        onClose()
+        if (!isSaving) resetAndClose()
+    }
+
+    const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
+        event.preventDefault()
+        if (isSaving) return
+        setValidationError('')
+
+        const value = Number(amount)
+        if (!Number.isSafeInteger(value) || value < 1) {
+            setValidationError('Введите положительную целую сумму в рублях')
+            return
+        }
+        if (!selectedAccount) {
+            setValidationError('Выберите счёт')
+            return
+        }
+        const fields = {
+            accountId: selectedAccount.id,
+            amount: value,
+            date,
+            comment: comment.trim(),
+        }
+        let data: CreateOperationData = { ...fields, type: 'income' }
+        if (isExpense) {
+            if (!selectedCategory) {
+                setValidationError('Выберите категорию расхода')
+                return
+            }
+            data = { ...fields, type: 'expense', categoryId: selectedCategory.id }
+        }
+
+        try {
+            await createOperation(data).unwrap()
+            resetAndClose()
+        } catch {
+            return
+        }
     }
 
     return (
         <Modal isOpen={isOpen} onClose={handleClose} sheetOnMobile>
-            <div className={form.root}>
+            <div className={`${form.root} ${styles.content}`}>
                 <AnimatePresence mode="wait" initial={false}>
                     <motion.h2
                         key={operationType}
@@ -60,102 +127,139 @@ export const OperationModal = ({ isOpen, onClose }: OperationModalProps) => {
                     role="group"
                     aria-label="Тип операции"
                 >
-                    <button
-                        type="button"
-                        className={`${styles.typeButton} ${operationType === 'expense' ? styles.typeButtonActive : ''}`}
-                        aria-pressed={operationType === 'expense'}
-                        onClick={() => selectOperationType('expense')}
-                    >
-                        Расход
-                    </button>
-                    <button
-                        type="button"
-                        className={`${styles.typeButton} ${operationType === 'income' ? styles.typeButtonActive : ''}`}
-                        aria-pressed={operationType === 'income'}
-                        onClick={() => selectOperationType('income')}
-                    >
-                        Доход
-                    </button>
+                    {(['expense', 'income'] as const).map((type) => (
+                        <button
+                            key={type}
+                            type="button"
+                            className={`${styles.typeButton} ${operationType === type ? styles.typeButtonActive : ''}`}
+                            aria-pressed={operationType === type}
+                            disabled={isSaving}
+                            onClick={() => selectOperationType(type)}
+                        >
+                            {type === 'expense' ? 'Расход' : 'Доход'}
+                        </button>
+                    ))}
                 </div>
 
                 <AnimatePresence mode="wait" initial={false}>
-                <motion.form
-                    key={operationType}
-                    className={form.form}
-                    onSubmit={(event) => event.preventDefault()}
-                    initial={{ opacity: 0, x: offset }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: offset }}
-                    transition={{ duration: 0.15 }}
-                >
-                    <input type="hidden" name="type" value={operationType} />
-                    <label className={form.field} htmlFor="operation-amount">
-                        Сумма
-                        <input
-                            id="operation-amount"
-                            name="amount"
-                            type="number"
-                            placeholder="0"
-                            value={amount}
-                            onChange={(event) => setAmount(event.target.value)}
-                        />
-                    </label>
+                    <motion.form
+                        key={operationType}
+                        className={form.form}
+                        onSubmit={handleSubmit}
+                        initial={{ opacity: 0, x: offset }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: offset }}
+                        transition={{ duration: 0.15 }}
+                    >
+                        <label className={form.field} htmlFor="operation-amount">
+                            Сумма, ₽
+                            <input
+                                id="operation-amount"
+                                name="amount"
+                                type="number"
+                                min={1}
+                                step={1}
+                                required
+                                placeholder="0"
+                                value={amount}
+                                disabled={isSaving}
+                                onChange={(event) => setAmount(event.target.value)}
+                            />
+                        </label>
 
-                    <fieldset className={styles.categories}>
-                        <legend>{operationType === 'expense' ? 'Категория' : 'Счёт'}</legend>
-                        <div className={styles.list}>
-                            {operationType === 'expense' ? (
-                                isLoading ? (
-                                    <p className={styles.message}>Загружаем категории…</p>
-                                ) : error ? (
-                                    <p className={`${styles.message} ${styles.error}`} role="alert">{getErrorMessage(error)}</p>
-                                ) : categories.length === 0 ? (
-                                    <p className={styles.message}>Категорий расходов пока нет</p>
-                                ) : categories.map((category) => (
+                        <fieldset className={styles.categories} disabled={isSaving}>
+                            <legend>Счёт</legend>
+                            <div className={styles.list}>
+                                {accountsQuery.isLoading ? (
+                                    <p className={styles.message}>Загружаем счета…</p>
+                                ) : accountsQuery.error ? (
+                                    <p className={`${styles.message} ${styles.error}`} role="alert">
+                                        {getErrorMessage(accountsQuery.error)}
+                                    </p>
+                                ) : accounts.length === 0 ? (
+                                    <>
+                                        <p className={styles.message}>Для операции нужен счёт</p>
+                                        <Link className={styles.add} to={ROUTES.ACCOUNTS} onClick={handleClose}>Создать счёт</Link>
+                                    </>
+                                ) : accounts.map((account) => (
                                     <button
-                                        key={category.id}
+                                        key={account.id}
                                         type="button"
-                                        className={selectedCategory?.id === category.id ? styles.chipOn : styles.chip}
-                                        aria-pressed={selectedCategory?.id === category.id}
-                                        onClick={() => setSelectedCategoryId(category.id)}
+                                        className={selectedAccount?.id === account.id ? styles.chipOn : styles.chip}
+                                        aria-pressed={selectedAccount?.id === account.id}
+                                        onClick={() => setSelectedAccountId(account.id)}
                                     >
-                                        {category.name}
+                                        {account.name}
                                     </button>
-                                ))
-                            ) : accountExamples.map((account) => (
-                                <button
-                                    key={account}
-                                    type="button"
-                                    className={selectedAccount === account ? styles.chipOn : styles.chip}
-                                    aria-pressed={selectedAccount === account}
-                                    onClick={() => setSelectedAccount(account)}
-                                >
-                                    {account}
-                                </button>
-                            ))}
-                        </div>
-                        {operationType === 'expense' && (
-                            <input type="hidden" name="categoryId" value={selectedCategory?.id ?? ''} />
+                                ))}
+                            </div>
+                        </fieldset>
+
+                        {isExpense && (
+                            <fieldset className={styles.categories} disabled={isSaving}>
+                                <legend>Категория расхода</legend>
+                                <div className={styles.list}>
+                                    {categoriesQuery.isLoading ? (
+                                        <p className={styles.message}>Загружаем категории…</p>
+                                    ) : categoriesQuery.error ? (
+                                        <p className={`${styles.message} ${styles.error}`} role="alert">
+                                            {getErrorMessage(categoriesQuery.error)}
+                                        </p>
+                                    ) : categories.length === 0 ? (
+                                        <>
+                                            <p className={styles.message}>Категорий расходов пока нет</p>
+                                            <Link className={styles.add} to={ROUTES.CATEGORIES} onClick={handleClose}>Создать категорию</Link>
+                                        </>
+                                    ) : categories.map((category) => (
+                                        <button
+                                            key={category.id}
+                                            type="button"
+                                            className={selectedCategory?.id === category.id ? styles.chipOn : styles.chip}
+                                            aria-pressed={selectedCategory?.id === category.id}
+                                            onClick={() => setSelectedCategoryId(category.id)}
+                                        >
+                                            {category.name}
+                                        </button>
+                                    ))}
+                                </div>
+                            </fieldset>
                         )}
-                    </fieldset>
 
-                    <label className={form.field} htmlFor="operation-comment">
-                        Комментарий
-                        <textarea
-                            id="operation-comment"
-                            name="comment"
-                            maxLength={200}
-                            placeholder="Необязательно"
-                            value={comment}
-                            onChange={(event) => setComment(event.target.value)}
-                        />
-                    </label>
+                        <label className={form.field} htmlFor="operation-date">
+                            Дата
+                            <input
+                                id="operation-date"
+                                name="date"
+                                type="date"
+                                required
+                                value={date}
+                                disabled={isSaving}
+                                onChange={(event) => setDate(event.target.value)}
+                            />
+                        </label>
 
-                    <button type="button" className={form.save}>
-                        {operationType === 'expense' ? 'Добавить расход' : 'Добавить доход'}
-                    </button>
+                        <label className={form.field} htmlFor="operation-comment">
+                            Комментарий
+                            <textarea
+                                id="operation-comment"
+                                name="comment"
+                                maxLength={200}
+                                placeholder="Необязательно"
+                                value={comment}
+                                disabled={isSaving}
+                                onChange={(event) => setComment(event.target.value)}
+                            />
+                        </label>
 
-                </motion.form>
+                        {(validationError || createState.error) && (
+                            <p className={form.error} role="alert">
+                                {validationError || (createState.error && getErrorMessage(createState.error))}
+                            </p>
+                        )}
+                        <button type="submit" className={form.save} disabled={!canSubmit}>
+                            {isSaving ? 'Сохраняем…' : operationType === 'expense' ? 'Добавить расход' : 'Добавить доход'}
+                        </button>
+                    </motion.form>
                 </AnimatePresence>
             </div>
         </Modal>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link, generatePath } from 'react-router'
 import {
     getErrorMessage,
     useGetAccountsQuery,
@@ -6,6 +7,7 @@ import {
     type Account,
 } from '../../../../../../../shared/api'
 import { WalletIcon, PencilIcon, PlusIcon, TrashIcon } from '../../../../../../../shared/ui/Icons/Icons'
+import { ROUTES } from '../../../../../../../shared/routes/routes'
 import { Header } from '../header/header'
 import { AccountModal } from '../../../../../modal/account/account-modal'
 import styles from './accounts.module.css'
@@ -22,7 +24,7 @@ export const Accounts = () => {
     }>({ isOpen: false, account: null, version: 0 })
 
     const accounts = data?.accounts ?? []
-    const total = accounts.reduce((sum, account) => sum + account.initialBalance, 0)
+    const total = accounts.reduce((sum, account) => sum + account.balance, 0)
 
     const openModal = (account: Account | null) => {
         deleteState.reset()
@@ -66,8 +68,13 @@ export const Accounts = () => {
                                     <span className={styles.tile}>
                                         <WalletIcon className="icon" aria-hidden="true" />
                                     </span>
-                                    <div><b>{account.name}</b><small>{account.type}</small></div>
-                                    <em>{money(account.initialBalance)}</em>
+                                    <div>
+                                        <Link className={styles.accountLink} to={generatePath(ROUTES.ACCOUNT, { id: account.id })}>
+                                            <b>{account.name}</b>
+                                        </Link>
+                                        <small>{account.type}</small>
+                                    </div>
+                                    <em>{money(account.balance)}</em>
                                     <div className={styles.actions}>
                                         <button
                                             type="button"

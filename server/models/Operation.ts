@@ -6,9 +6,14 @@ const operationSchema = new mongoose.Schema(
   {
     userId: { type: ObjectId, ref: 'User', required: true },
     accountId: { type: ObjectId, ref: 'Account', required: true },
-    categoryId: { type: ObjectId, ref: 'Category', required: true },
+    categoryId: {
+      type: ObjectId,
+      ref: 'Category',
+      default: null,
+      required: function (this: { type: string }) { return this.type === 'expense' },
+    },
     type: { type: String, enum: ['income', 'expense'], required: true },
-    amount: { type: Number, required: true, min: 1, validate: Number.isInteger },
+    amount: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
     date: { type: Date, required: true },
     comment: { type: String, trim: true, maxlength: 200, default: '' },
   }, { timestamps: true }

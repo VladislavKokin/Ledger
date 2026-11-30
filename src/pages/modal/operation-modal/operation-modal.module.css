@@ -1,3 +1,10 @@
+.content {
+  max-height: calc(100dvh - 2 * var(--space-4) - 22px - var(--space-6));
+  padding: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .typeSwitch {
   position: relative;
   display: grid;
@@ -112,9 +119,12 @@
 }
 
 .add {
+  display: inline-flex;
+  align-items: center;
   background: transparent;
   color: var(--color-accent-text);
   box-shadow: inset 0 0 0 1.5px var(--color-border);
+  text-decoration: none;
 }
 
 .add:hover {
@@ -126,4 +136,24 @@
 .add:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+.typeButton:disabled,
+.categories:disabled button {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.chip,
+.chipOn {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .content {
+    max-height: calc(90dvh - 28px - var(--space-6));
+  }
 }

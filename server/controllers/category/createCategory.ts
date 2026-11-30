@@ -8,7 +8,7 @@ export const createCategory = async (
   const fields = parseCategoryFields(data)
   const type = data && typeof data === 'object' && 'type' in data ? data.type : undefined
 
-  if (type !== 'expense' && type !== 'income') throw new Error('Неверный тип категории')
+  if (type !== undefined && type !== 'expense') throw new Error('Можно создавать только категории расходов')
 
-  return Category.create({ userId, ...fields, type })
+  return Category.create({ userId, ...fields, type: 'expense' })
 }

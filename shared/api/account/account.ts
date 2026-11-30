@@ -7,6 +7,10 @@ export const accountApi = baseApi.injectEndpoints({
             query: () => '/accounts',
             providesTags: ['Account'],
         }),
+        getAccount: build.query<{ account: Account }, string>({
+            query: (id) => `/accounts/${encodeURIComponent(id)}`,
+            providesTags: ['Account'],
+        }),
         createAccount: build.mutation<{ account: Account }, CreateAccountData>({
             query: (body) => ({ url: '/accounts', method: 'POST', body }),
             invalidatesTags: ['Account'],
@@ -31,6 +35,7 @@ export const accountApi = baseApi.injectEndpoints({
 
 export const {
     useGetAccountsQuery,
+    useGetAccountQuery,
     useCreateAccountMutation,
     useUpdateAccountMutation,
     useDeleteAccountMutation,

@@ -10,9 +10,11 @@ export const Home = () => {
             <Kpis />
             <div className={styles.grid}>
                 <SpendingTrend />
-                <TopCategories />
-                <RecentOperations />
-                <AccountsOverview />
+                <div className={styles.details}>
+                    <div className={`${styles.detail} ${styles.operations}`}><RecentOperations /></div>
+                    <div className={styles.detail}><TopCategories /></div>
+                    <div className={styles.detail}><AccountsOverview /></div>
+                </div>
             </div>
         </div>
         </>

@@ -149,7 +149,6 @@ export const Categories = () => {
                     key={modal.version}
                     isOpen={modal.isOpen}
                     onClose={closeModal}
-                    type="expense"
                     category={modal.category}
                 />
             </section>

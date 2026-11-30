@@ -25,7 +25,7 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, string> = async (args,
 export const baseApi = createApi({
   reducerPath: 'api',
   baseQuery,
-  tagTypes: ['Category', 'Account'],
+  tagTypes: ['Category', 'Account', 'Operation'],
   endpoints: () => ({}),
 })
 

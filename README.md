@@ -1,78 +1,98 @@
-# React + TypeScript + Vite
+# Ledger — Мои финансы
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Ledger — дипломный проект для учёта личных финансов. В веб-приложении можно вести несколько счетов, вручную записывать доходы и расходы и смотреть, как меняется баланс и на что уходит бюджет.
 
-Currently, two official plugins are available:
+## Возможности
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Регистрация по имени, электронной почте и паролю, вход, выход и изменение имени в настройках.
+- Создание и редактирование счетов с начальным остатком. Текущий баланс рассчитывается как начальный остаток плюс доходы минус расходы.
+- Добавление доходов и расходов с указанием счёта, суммы в целых рублях и даты. К операции можно добавить комментарий, а для расхода нужно выбрать категорию.
+- Свои категории расходов с названием, цветом и иконкой.
+- История всех операций и список последних операций на главной странице.
+- Общий баланс, доходы и расходы за текущий месяц, диаграмма расходов по категориям и сравнение доходов и расходов по месяцам текущего года. Годовой график можно переключить на таблицу.
+- Адаптивный интерфейс и светлая и тёмная темы. Выбор темы сохраняется в браузере.
 
-## React Compiler
+## Структура проекта
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+Клиентская часть построена на React и TypeScript. Для маршрутизации используется React Router, для состояния и запросов к API — Redux Toolkit и RTK Query. Сервер работает на Node.js и Express, данные хранятся в MongoDB, а с базой работает Mongoose.
 
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```text
+src/             Страницы, формы, состояние и точки входа React
+server/          Маршруты, контроллеры, модели и проверка сессии
+shared/          Клиент API, общие компоненты, маршруты и форматирование
+public/          Статические ресурсы интерфейса
+server.ts        Точка входа сервера
+Dockerfile       Сборка образа приложения
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Express использует Vite для серверного рендеринга React и обслуживает API по префиксу `/api`. Интерфейс и API доступны на одном порту `5173`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Локальный запуск
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Понадобятся Node.js 24, npm и доступная база MongoDB. В корне проекта создайте файл `.env` и укажите в нём адрес подключения. Для MongoDB, запущенной на том же компьютере, подойдёт такой адрес.
 
+```dotenv
+MONGODB_URI=mongodb://127.0.0.1:27017/ledger
 ```
+
+Установка зависимостей и запуск выполняются из корня проекта.
+
+```bash
+npm ci
+npm start
+```
+
+Когда появится сообщение `Listening on port 5173`, откройте [http://localhost:5173](http://localhost:5173). Сервер начинает слушать порт после подключения к MongoDB.
+
+Для первого знакомства зарегистрируйтесь и войдите, добавьте счёт в разделе «Счета» и создайте категорию в разделе «Категории». Затем нажмите «Новая операция» и запишите расход за текущий месяц. Запись появится в истории, а баланс и аналитика на главной пересчитаются.
+
+## Запуск через Docker
+
+Перед сборкой добавьте отдельную строку `.env` в [`.dockerignore`](.dockerignore), чтобы адрес и учётные данные базы остались вне образа. Сервер читает `.env` при запуске, поэтому файл нужно подключить к контейнеру в режиме чтения.
+
+Сборка и запуск выполняются из корня проекта.
+
+```bash
+docker build -t ledger .
+docker run --rm -p 3000:5173 \
+  --mount "type=bind,source=$PWD/.env,target=/app/.env,readonly" \
+  ledger
+```
+
+Откройте [http://localhost:3000](http://localhost:3000). В `3000:5173` первое число — порт компьютера, второе — порт сервера внутри контейнера. Если `3000` занят, можно указать другой свободный внешний порт, например `3001:5173`.
+
+Если MongoDB запущена на Mac, в `MONGODB_URI` для Docker Desktop обычно используется `host.docker.internal`, например `mongodb://host.docker.internal:27017/ledger`. Адрес `127.0.0.1` внутри контейнера указывает на сам контейнер.
+
+Чтобы сохранить настройки запуска, вместо `docker run` можно один раз создать именованный контейнер.
+
+```bash
+docker create --name ledger-app -p 3000:5173 \
+  --mount "type=bind,source=$PWD/.env,target=/app/.env,readonly" \
+  ledger
+```
+
+Затем используйте `docker start ledger-app` для запуска, `docker logs --tail 30 ledger-app` для просмотра журнала и `docker stop ledger-app` для остановки. После пересборки образа создайте контейнер заново, чтобы запустить обновлённую версию.
+
+Если сервер сообщает `ENOENT: no such file or directory, open '.env'`, проверьте, что команда запуска выполнена из корня проекта и файл `.env` доступен по пути `/app/.env` внутри контейнера.
+
+## API
+
+Маршруты определены в [`server/routes/`](server/routes/). После входа браузер отправляет cookie с токеном при запросах к защищённым маршрутам.
+
+| Метод | Маршрут | Назначение |
+| --- | --- | --- |
+| `POST` | `/api/register`, `/api/login`, `/api/logout` | Регистрация, вход и выход |
+| `PATCH`, `DELETE` | `/api/user` | Обновление или удаление профиля |
+| `GET`, `POST` | `/api/accounts` | Список счетов и создание счёта |
+| `GET`, `PATCH`, `DELETE` | `/api/accounts/:id` | Просмотр, изменение или удаление счёта |
+| `GET`, `POST` | `/api/categories` | Список категорий и создание категории |
+| `PATCH`, `DELETE` | `/api/categories/:id` | Изменение или удаление категории |
+| `GET`, `POST` | `/api/operations` | История и добавление операций |
+
+## Команды проекта
+
+| Команда | Назначение |
+| --- | --- |
+| `npm start` | Запуск приложения с Express, Vite и MongoDB |
+| `npm run lint` | Проверка кода через ESLint |
+| `npm run build` | Проверка TypeScript и сборка клиентской части |

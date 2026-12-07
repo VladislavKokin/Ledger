@@ -1,14 +1,21 @@
 import { useState } from 'react'
+import { useSelector } from 'react-redux'
 import { NavLink } from 'react-router'
 import { HomeIcon, HistoryIcon, WalletIcon, TagIcon, SlidersIcon } from '../../../../../../../shared/ui/Icons/Icons'
 import { ROUTES } from '../../../../../../../shared/routes/routes'
 import { Settings } from '../../../../../modal/settings/settings'
+import { selectUser } from '../../../../../../store/auth-slice'
 import styles from './navigation.module.css'
 
 const linkClass = ({ isActive }: { isActive: boolean }) => (isActive ? styles.on : undefined)
 
 export const Navigation = () => {
     const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+    const name = useSelector(selectUser)?.name ?? ''
+    const initials = name.trim().split(/\s+/).slice(0, 2)
+        .map((word) => Array.from(word)[0])
+        .join('')
+        .toUpperCase()
 
     return (
         <aside className={styles.side}>
@@ -36,8 +43,8 @@ export const Navigation = () => {
                 </button>
             </nav>
             <div className={styles.user}>
-                <span className={styles.ava}>ИП</span>
-                <div><b>Иван Петров</b><small>Профиль</small></div>
+                <span className={styles.ava}>{initials}</span>
+                <div><b>{name}</b><small>Профиль</small></div>
             </div>
             <Settings isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
         </aside>

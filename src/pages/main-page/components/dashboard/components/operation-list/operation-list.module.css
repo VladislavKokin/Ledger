@@ -1,3 +1,53 @@
+.root {
+    display: grid;
+    gap: 16px;
+}
+
+.filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+    align-items: end;
+    gap: 12px;
+}
+
+.filters label {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+}
+
+.filters input,
+.filters select,
+.control {
+    min-width: 0;
+    min-height: 36px;
+    padding: 6px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-inset);
+    color: var(--color-text);
+    font: inherit;
+}
+
+.filterActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.control {
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+}
+
+.control:disabled,
+.action:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
 .list {
     display: grid;
     gap: 10px;
@@ -8,7 +58,7 @@
 
 .list li {
     display: grid;
-    grid-template-columns: 32px minmax(0, 1fr) auto;
+    grid-template-columns: 32px minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 9px;
 }
@@ -53,10 +103,56 @@
     color: var(--color-accent-text);
 }
 
-.state {
-    margin: 0;
+.actions {
+    display: flex;
+    gap: 2px;
+}
+
+.action {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+}
+
+.control:hover:not(:disabled),
+.action:hover:not(:disabled) {
+    background: var(--color-accent-soft);
+}
+
+.root :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+.pagination {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
+}
+
+.state,
+p.error {
+    margin: 0;
+    font-size: var(--font-size-sm);
+}
+
+.state {
+    color: var(--color-text-muted);
+}
+
+.filters p.error {
+    grid-column: 1 / -1;
 }
 
 .error {

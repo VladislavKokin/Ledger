@@ -2,6 +2,7 @@ export type AuthUser = {
     id: string
     name: string
     email: string
+    settings: { theme: 'dark' | 'light' }
 }
 
 export type AuthResponse = {
@@ -62,4 +63,18 @@ export type Operation = {
 export type CreateOperationData = Omit<Operation, 'id' | 'type' | 'categoryId'> & (
     { type: 'expense'; categoryId: string } | { type: 'income'; categoryId?: null }
 )
+
+export type OperationListParams = {
+    page: number
+    limit: number
+    accountId?: string
+    categoryId?: string
+    from?: string
+    to?: string
+}
+
+export type OperationSummary = {
+    monthlyTotals: { month: string; income: number; expense: number }[]
+    categoryTotals: { categoryId: string | null; amount: number }[]
+}
 

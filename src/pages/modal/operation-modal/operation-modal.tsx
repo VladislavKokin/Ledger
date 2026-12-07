@@ -6,7 +6,9 @@ import {
     useCreateOperationMutation,
     useGetAccountsQuery,
     useGetCategoriesQuery,
+    useUpdateOperationMutation,
     type CreateOperationData,
+    type Operation,
     type OperationType,
 } from '../../../../shared/api'
 import { getToday } from '../../../../shared/lib/format'
@@ -18,20 +20,23 @@ import styles from './operation-modal.module.css'
 type OperationModalProps = {
     isOpen: boolean
     onClose: () => void
+    operation?: Operation | null
 }
 
-export const OperationModal = ({ isOpen, onClose }: OperationModalProps) => {
-    const [operationType, setOperationType] = useState<OperationType>('expense')
-    const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
-    const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null)
-    const [amount, setAmount] = useState('')
-    const [date, setDate] = useState(getToday)
-    const [comment, setComment] = useState('')
+export const OperationModal = ({ isOpen, onClose, operation = null }: OperationModalProps) => {
+    const [operationType, setOperationType] = useState<OperationType>(operation?.type ?? 'expense')
+    const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(operation?.categoryId ?? null)
+    const [selectedAccountId, setSelectedAccountId] = useState<string | null>(operation?.accountId ?? null)
+    const [amount, setAmount] = useState(operation ? String(operation.amount) : '')
+    const [date, setDate] = useState(() => operation?.date ?? getToday())
+    const [comment, setComment] = useState(operation?.comment ?? '')
     const [validationError, setValidationError] = useState('')
     const isExpense = operationType === 'expense'
     const categoriesQuery = useGetCategoriesQuery(undefined, { skip: !isOpen || !isExpense })
     const accountsQuery = useGetAccountsQuery(undefined, { skip: !isOpen })
     const [createOperation, createState] = useCreateOperationMutation()
+    const [updateOperation, updateState] = useUpdateOperationMutation()
+    const saveState = operation ? updateState : createState
 
     const categories = categoriesQuery.data?.categories.filter((category) => category.type === 'expense') ?? []
     const accounts = accountsQuery.data?.accounts ?? []
@@ -42,18 +47,21 @@ export const OperationModal = ({ isOpen, onClose }: OperationModalProps) => {
         ? accounts[0]
         : accounts.find((account) => account.id === selectedAccountId)
     const offset = operationType === 'income' ? 16 : -16
-    const isSaving = createState.isLoading
+    const isSaving = saveState.isLoading
     const canSubmit = !isSaving && !accountsQuery.isLoading && !accountsQuery.error && selectedAccount
         && (!isExpense || (!categoriesQuery.isLoading && !categoriesQuery.error && selectedCategory))
 
     const selectOperationType = (type: OperationType) => {
         setOperationType(type)
-        setSelectedCategoryId(null)
         setValidationError('')
-        createState.reset()
+        saveState.reset()
     }
 
     const resetAndClose = () => {
+        if (operation) {
+            onClose()
+            return
+        }
         setOperationType('expense')
         setSelectedCategoryId(null)
         setSelectedAccountId(null)
@@ -61,7 +69,7 @@ export const OperationModal = ({ isOpen, onClose }: OperationModalProps) => {
         setDate(getToday())
         setComment('')
         setValidationError('')
-        createState.reset()
+        saveState.reset()
         onClose()
     }
 
@@ -99,7 +107,11 @@ export const OperationModal = ({ isOpen, onClose }: OperationModalProps) => {
         }
 
         try {
-            await createOperation(data).unwrap()
+            if (operation) {
+                await updateOperation({ id: operation.id, data }).unwrap()
+            } else {
+                await createOperation(data).unwrap()
+            }
             resetAndClose()
         } catch {
             return
@@ -118,7 +130,7 @@ export const OperationModal = ({ isOpen, onClose }: OperationModalProps) => {
                         exit={{ opacity: 0, x: offset }}
                         transition={{ duration: 0.15 }}
                     >
-                        {operationType === 'expense' ? 'Новый расход' : 'Новый доход'}
+                        {operation ? 'Редактировать операцию' : isExpense ? 'Новый расход' : 'Новый доход'}
                     </motion.h2>
                 </AnimatePresence>
 
@@ -251,13 +263,13 @@ export const OperationModal = ({ isOpen, onClose }: OperationModalProps) => {
                             />
                         </label>
 
-                        {(validationError || createState.error) && (
+                        {(validationError || saveState.error) && (
                             <p className={form.error} role="alert">
-                                {validationError || (createState.error && getErrorMessage(createState.error))}
+                                {validationError || (saveState.error && getErrorMessage(saveState.error))}
                             </p>
                         )}
                         <button type="submit" className={form.save} disabled={!canSubmit}>
-                            {isSaving ? 'Сохраняем…' : operationType === 'expense' ? 'Добавить расход' : 'Добавить доход'}
+                            {isSaving ? 'Сохраняем…' : operation ? 'Сохранить изменения' : isExpense ? 'Добавить расход' : 'Добавить доход'}
                         </button>
                     </motion.form>
                 </AnimatePresence>

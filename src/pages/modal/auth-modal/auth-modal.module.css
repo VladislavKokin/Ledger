@@ -1,3 +1,21 @@
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+
+.pageCard {
+  display: grid;
+  gap: var(--space-4);
+  width: min(100%, 440px);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
 .brand {
   display: flex;
   align-items: center;

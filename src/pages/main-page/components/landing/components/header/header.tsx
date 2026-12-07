@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
+import { ROUTES } from '../../../../../../../shared/routes/routes'
 import { AuthModal, type AuthModalMode } from '../../../../../modal/auth-modal/auth-modal'
 import styles from './header.module.css'
 
@@ -18,13 +20,7 @@ export const Header = () => {
             <a href="#faq">Вопросы</a>
           </nav>
           <div className={styles.headerActions}>
-            <button
-              type="button"
-              className="btn btn-quiet"
-              onClick={() => setIsModalWindow("auth")}
-            >
-              Войти
-            </button>
+            <Link to={ROUTES.LOGIN} className="btn btn-quiet">Войти</Link>
             <button
               type="button"
               className="btn btn-lime"

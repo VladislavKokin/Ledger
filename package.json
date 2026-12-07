@@ -4,11 +4,11 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "dev": "node --watch server.ts",
+    "build": "tsc -b && vite build && vite build --ssr",
     "lint": "eslint .",
-    "preview": "vite preview",
-    "start": "nodemon --exec node --ignore src server.ts"
+    "preview": "npm start",
+    "start": "NODE_ENV=production node dist/server/server.js"
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.13.0",
@@ -17,12 +17,12 @@
     "cookie-parser": "^1.4.7",
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.11.1",
+    "mongoose": "^9.13.2",
     "motion": "^14.0.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-redux": "^9.3.0",
-    "react-router": "^8.4.0",
+    "react-router": "^8.5.3",
     "validator": "^13.15.35"
   },
   "devDependencies": {
@@ -44,10 +44,9 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.6",
     "globals": "^17.12.0",
-    "nodemon": "^3.1.14",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.69.0",
-    "vite": "^8.3.0",
+    "vite": "^8.4.1",
     "vite-plugin-svgr": "^5.2.0"
   }
 }

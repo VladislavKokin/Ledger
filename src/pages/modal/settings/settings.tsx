@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type SubmitEvent } from 'react'
+import type { ChangeEvent, SubmitEvent } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Modal } from '../../../../shared/ui/Modal/Modal'
 import { getErrorMessage, useDeleteUserMutation, useLogoutMutation, useUpdateUserMutation } from '../../../../shared/api'
@@ -7,26 +7,19 @@ import { selectUser, setUser } from '../../../store/auth-slice'
 import form from '../modal.module.css'
 import styles from './settings.module.css'
 
-const THEME_KEY = 'theme'
-
-const isDarkTheme = () => {
-    if (typeof window === 'undefined') return false
-    const { theme } = document.documentElement.dataset
-    return theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
-}
-
 type SettingsProps = {
     isOpen: boolean
     onClose: () => void
 }
 
 export const Settings = ({ isOpen, onClose }: SettingsProps) => {
-    const [isDark, setIsDark] = useState(isDarkTheme)
-    const [logoutUser] = useLogoutMutation()
+    const [logoutUser, { isLoading: isLoggingOut, error: logoutError }] = useLogoutMutation()
     const [updateUser, { isLoading: isSaving, isSuccess: isSaved, error: saveError }] = useUpdateUserMutation()
+    const [updateTheme, { isLoading: isSavingTheme, error: themeError }] = useUpdateUserMutation()
     const [deleteUser, { isLoading: isDeleting, error: deleteError }] = useDeleteUserMutation()
     const user = useSelector(selectUser)
     const dispatch = useDispatch()
+    const isBusy = isSaving || isSavingTheme || isDeleting || isLoggingOut
 
     const handleNameSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
@@ -49,16 +42,21 @@ export const Settings = ({ isOpen, onClose }: SettingsProps) => {
         }
     }
 
-    const handleThemeChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const handleThemeChange = async (event: ChangeEvent<HTMLInputElement>) => {
         const theme = event.target.checked ? 'dark' : 'light'
-        document.documentElement.dataset.theme = theme
-        localStorage.setItem(THEME_KEY, theme)
-        setIsDark(event.target.checked)
+        const { data } = await updateTheme({ settings: { theme } })
+
+        if (data?.user) {
+            dispatch(setUser(data.user))
+        }
     }
 
     const handleLogout = async () => {
-        await logoutUser()
-        window.location.assign(ROUTES.MAIN)
+        const { error } = await logoutUser()
+
+        if (!error) {
+            window.location.assign(ROUTES.MAIN)
+        }
     }
 
     return (
@@ -78,7 +76,7 @@ export const Settings = ({ isOpen, onClose }: SettingsProps) => {
                                 pattern=".*\S.*"
                                 required
                             />
-                            <button type="submit" className={form.save} disabled={isSaving}>
+                            <button type="submit" className={form.save} disabled={isBusy}>
                                 Сохранить
                             </button>
                         </span>
@@ -87,19 +85,22 @@ export const Settings = ({ isOpen, onClose }: SettingsProps) => {
                     {isSaved && <p className={form.saved} role="status">Имя сохранено</p>}
                 </form>
                 <label className={styles.row}>
-                    Сменить тему
+                    Тёмная тема
                     <input
                         type="checkbox"
                         role="switch"
                         className={styles.switch}
-                        checked={isDark}
+                        checked={user?.settings.theme === 'dark'}
                         onChange={handleThemeChange}
+                        disabled={isBusy}
                     />
                 </label>
-                <button type="button" className={styles.logout} onClick={handleLogout}>
+                {themeError && <p className={form.error} role="alert">{getErrorMessage(themeError)}</p>}
+                <button type="button" className={styles.logout} onClick={handleLogout} disabled={isBusy}>
                     Выйти из аккаунта
                 </button>
-                <button type="button" className={styles.delete} onClick={handleDelete} disabled={isDeleting}>
+                {logoutError && <p className={form.error} role="alert">{getErrorMessage(logoutError)}</p>}
+                <button type="button" className={styles.delete} onClick={handleDelete} disabled={isBusy}>
                     Удалить аккаунт
                 </button>
                 {deleteError && <p className={form.error} role="alert">{getErrorMessage(deleteError)}</p>}

@@ -1,18 +1,18 @@
-import { getErrorMessage, useGetAccountsQuery, useGetOperationsQuery } from '../../../../../../../../../shared/api'
+import { getErrorMessage, useGetAccountsQuery, useGetOperationSummaryQuery } from '../../../../../../../../../shared/api'
 import { formatMoney, getToday } from '../../../../../../../../../shared/lib/format'
 import styles from './kpis.module.css'
 
 export const Kpis = () => {
     const accountsQuery = useGetAccountsQuery()
-    const operationsQuery = useGetOperationsQuery()
-    const accounts = accountsQuery.data?.accounts ?? []
     const month = getToday().slice(0, 7)
-    const operations = operationsQuery.data?.operations.filter((operation) => operation.date.startsWith(month)) ?? []
+    const operationsQuery = useGetOperationSummaryQuery(month)
+    const accounts = accountsQuery.data?.accounts ?? []
+    const totals = operationsQuery.currentData?.monthlyTotals.find((item) => item.month === month)
     const balance = accounts.reduce((sum, account) => sum + account.balance, 0)
-    const income = operations.reduce((sum, operation) => sum + (operation.type === 'income' ? operation.amount : 0), 0)
-    const expense = operations.reduce((sum, operation) => sum + (operation.type === 'expense' ? operation.amount : 0), 0)
+    const income = totals?.income ?? 0
+    const expense = totals?.expense ?? 0
     const error = accountsQuery.error ?? operationsQuery.error
-    const loading = accountsQuery.isLoading || operationsQuery.isLoading
+    const loading = accountsQuery.isLoading || (operationsQuery.isFetching && !operationsQuery.currentData)
     const value = (amount: number) => loading ? '…' : error ? '—' : formatMoney(amount)
 
     return (

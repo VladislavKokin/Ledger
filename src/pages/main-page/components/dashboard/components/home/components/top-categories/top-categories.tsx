@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router'
-import { getErrorMessage, useGetCategoriesQuery, useGetOperationsQuery } from '../../../../../../../../../shared/api'
+import { getErrorMessage, useGetCategoriesQuery, useGetOperationSummaryQuery } from '../../../../../../../../../shared/api'
 import { formatMoney, getToday } from '../../../../../../../../../shared/lib/format'
 import {
     BankIcon,
@@ -52,22 +52,17 @@ const COLORS = new Set(['blue', 'orange', 'teal', 'amber', 'pink', 'green'])
 
 export const TopCategories = () => {
     const categoriesQuery = useGetCategoriesQuery()
-    const operationsQuery = useGetOperationsQuery()
     const month = getToday().slice(0, 7)
+    const operationsQuery = useGetOperationSummaryQuery(month)
     const categories = useMemo(() => {
-        const totals = new Map<string, number>()
-        for (const operation of operationsQuery.data?.operations ?? []) {
-            if (operation.type === 'expense' && operation.categoryId && operation.date.startsWith(month)) {
-                totals.set(operation.categoryId, (totals.get(operation.categoryId) ?? 0) + operation.amount)
-            }
-        }
+        const totals = new Map(operationsQuery.currentData?.categoryTotals.map(({ categoryId, amount }) => [categoryId, amount]))
         return (categoriesQuery.data?.categories ?? [])
             .filter((category) => category.type === 'expense')
             .map((category) => ({ ...category, amount: totals.get(category.id) ?? 0 }))
             .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'ru'))
-    }, [categoriesQuery.data, operationsQuery.data, month])
+    }, [categoriesQuery.data, operationsQuery.currentData])
     const error = categoriesQuery.error ?? operationsQuery.error
-    const isLoading = categoriesQuery.isLoading || operationsQuery.isLoading
+    const isLoading = categoriesQuery.isLoading || (operationsQuery.isFetching && !operationsQuery.currentData)
 
     return (
         <section

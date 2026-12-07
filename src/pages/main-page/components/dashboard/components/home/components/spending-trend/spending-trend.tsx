@@ -1,8 +1,6 @@
 import { useId, useMemo, useState } from 'react'
-import { getErrorMessage, useGetCategoriesQuery, useGetOperationsQuery, type Category, type Operation } from '../../../../../../../../../shared/api'
+import { getErrorMessage, useGetCategoriesQuery, useGetOperationSummaryQuery, type Category, type OperationSummary } from '../../../../../../../../../shared/api'
 import { formatMoney, getToday } from '../../../../../../../../../shared/lib/format'
-
-type MonthTotal = { month: string; income: number; expense: number }
 
 const COLORS = new Set(['blue', 'orange', 'teal', 'amber', 'pink', 'green'])
 
@@ -17,31 +15,20 @@ const compactNumber = (amount: number) => new Intl.NumberFormat('ru-RU', {
     maximumFractionDigits: 1,
 }).format(amount)
 
-const getAnalytics = (operations: Operation[], categories: Category[], month: string) => {
+const getAnalytics = (summary: OperationSummary | undefined, categories: Category[], month: string) => {
     const year = month.slice(0, 4)
-    const months: MonthTotal[] = Array.from({ length: 12 }, (_, index) => ({
-        month: `${year}-${String(index + 1).padStart(2, '0')}`, income: 0, expense: 0,
-    }))
-    const monthTotals = new Map(months.map((item) => [item.month, item]))
+    const monthTotals = new Map(summary?.monthlyTotals.map((item) => [item.month, item]))
+    const months = Array.from({ length: 12 }, (_, index) => {
+        const month = `${year}-${String(index + 1).padStart(2, '0')}`
+        return monthTotals.get(month) ?? { month, income: 0, expense: 0 }
+    })
     const categoryDetails = new Map(categories.map((category) => [category.id, category]))
-    const categoryTotals = new Map<string, number>()
-
-    for (const operation of operations) {
-        const operationMonth = operation.date.slice(0, 7)
-        const total = monthTotals.get(operationMonth)
-        if (total) total[operation.type] += operation.amount
-        if (operationMonth === month && operation.type === 'expense') {
-            const categoryId = operation.categoryId ?? 'uncategorized'
-            categoryTotals.set(categoryId, (categoryTotals.get(categoryId) ?? 0) + operation.amount)
-        }
-    }
-
     const current = monthTotals.get(month) ?? { income: 0, expense: 0 }
     let offset = 0
-    const breakdown = [...categoryTotals].map(([id, amount]) => {
-        const category = categoryDetails.get(id)
+    const breakdown = (summary?.categoryTotals ?? []).map(({ categoryId, amount }) => {
+        const category = categoryId ? categoryDetails.get(categoryId) : undefined
         return {
-            id,
+            id: categoryId ?? 'uncategorized',
             name: category?.name ?? 'Категория недоступна',
             color: category && COLORS.has(category.color) ? `var(--color-cat-${category.color})` : '#8b95a5',
             amount,
@@ -148,13 +135,13 @@ export const SpendingTrend = () => {
     const month = getToday().slice(0, 7)
     const year = month.slice(0, 4)
     const [showTable, setShowTable] = useState(false)
-    const operationsQuery = useGetOperationsQuery()
+    const operationsQuery = useGetOperationSummaryQuery(month)
     const categoriesQuery = useGetCategoriesQuery()
     const analytics = useMemo(() => getAnalytics(
-        operationsQuery.data?.operations ?? [], categoriesQuery.data?.categories ?? [], month,
-    ), [operationsQuery.data, categoriesQuery.data, month])
+        operationsQuery.currentData, categoriesQuery.data?.categories ?? [], month,
+    ), [operationsQuery.currentData, categoriesQuery.data, month])
     const error = operationsQuery.error ?? categoriesQuery.error
-    const loading = operationsQuery.isLoading || categoriesQuery.isLoading
+    const loading = (operationsQuery.isFetching && !operationsQuery.currentData) || categoriesQuery.isLoading
     const ready = !loading && !error
     const { income, expense, breakdown, months } = analytics
     const annualIncome = months.reduce((sum, item) => sum + item.income, 0)

@@ -1,27 +1,41 @@
-import { Router } from 'express'
+import { Router, type Response } from 'express'
 import mongoose from 'mongoose'
 import { createCategory, updateCategory, deleteCategory } from '../controllers/index.ts'
+import { CategoryInputError } from '../controllers/category/categoryFields.ts'
 import { mapCategory } from '../helpers/helpers/mapCategory.ts'
-import { authenticated } from '../middlewares/authenticated.ts'
+import { authenticated, authenticatedWrite } from '../middlewares/authenticated.ts'
 import { Category } from '../models/Category.ts'
 
 export const categoriesRouter = Router()
 
-categoriesRouter.post('/', authenticated, async (req, res) => {
+const handleCategoryError = (res: Response, error: unknown, fallback: string) => {
+  if (error instanceof CategoryInputError) {
+    res.status(400).send({ error: error.message })
+    return
+  }
+  console.error(fallback, error)
+  res.status(500).send({ error: fallback })
+}
+
+categoriesRouter.post('/', authenticatedWrite(async (req, res) => {
   try {
     const category = await createCategory(res.locals.user.id, req.body)
-    res.send({ error: null, category: mapCategory(category) })
-  } catch (e) {
-    res.send({ error: (e as Error).message || 'Unknown error' })
+    res.status(201).send({ error: null, category: mapCategory(category) })
+  } catch (error) {
+    handleCategoryError(res, error, 'Не удалось создать категорию')
+  }
+}))
+
+categoriesRouter.get('/', authenticated, async (_req, res) => {
+  try {
+    const categories = await Category.find({ userId: res.locals.user.id, type: 'expense' }).sort({ createdAt: 1 })
+    res.send({ error: null, categories: categories.map(mapCategory) })
+  } catch (error) {
+    handleCategoryError(res, error, 'Не удалось загрузить категории')
   }
 })
 
-categoriesRouter.get('/', authenticated, async (_req, res) => {
-  const categories = await Category.find({ userId: res.locals.user.id, type: 'expense' }).sort({ createdAt: 1 })
-  res.send({ error: null, categories: categories.map(mapCategory) })
-})
-
-categoriesRouter.patch('/:id', authenticated, async (req, res) => {
+categoriesRouter.patch('/:id', authenticatedWrite(async (req, res) => {
   const id = req.params.id
   if (typeof id !== 'string' || !mongoose.isValidObjectId(id)) {
     res.status(400).send({ error: 'Неверный идентификатор категории' })
@@ -36,12 +50,12 @@ categoriesRouter.patch('/:id', authenticated, async (req, res) => {
     }
 
     res.send({ error: null, category: mapCategory(category) })
-  } catch (e) {
-    res.status(400).send({ error: (e as Error).message || 'Не удалось обновить категорию' })
+  } catch (error) {
+    handleCategoryError(res, error, 'Не удалось обновить категорию')
   }
-})
+}))
 
-categoriesRouter.delete('/:id', authenticated, async (req, res) => {
+categoriesRouter.delete('/:id', authenticatedWrite(async (req, res) => {
   const id = req.params.id
   if (typeof id !== 'string' || !mongoose.isValidObjectId(id)) {
     res.status(400).send({ error: 'Неверный идентификатор категории' })
@@ -55,7 +69,7 @@ categoriesRouter.delete('/:id', authenticated, async (req, res) => {
       return
     }
     if (result === 'in-use') {
-      res.status(409).send({ error: 'Нельзя удалить категорию с операциями' })
+      res.status(409).send({ error: 'Чтобы удалить категорию, сначала перенесите или удалите её операции в истории' })
       return
     }
 
@@ -63,4 +77,4 @@ categoriesRouter.delete('/:id', authenticated, async (req, res) => {
   } catch {
     res.status(500).send({ error: 'Не удалось удалить категорию' })
   }
-})
+}))

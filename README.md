@@ -56,8 +56,6 @@ npm run build
 npm start
 ```
 
-Для production cookie сессии по умолчанию требует HTTPS. Для локальной проверки по HTTP задайте `COOKIE_SECURE=false`, например `COOKIE_SECURE=false npm start`.
-
 ## Запуск через Docker
 
 Образ содержит готовую сборку и её зависимости. Передайте настройки при запуске через `--env-file` или `-e`. Файл `.env` исключён из контекста сборки.
@@ -65,7 +63,7 @@ npm start
 ```bash
 docker build -t ledger .
 docker run --rm -p 3000:5173 \
-  --env-file .env -e COOKIE_SECURE=false \
+  --env-file .env \
   ledger
 ```
 
@@ -77,7 +75,7 @@ docker run --rm -p 3000:5173 \
 
 ```bash
 docker create --name ledger-app -p 3000:5173 \
-  --env-file .env -e COOKIE_SECURE=false \
+  --env-file .env \
   ledger
 ```
 

@@ -13,8 +13,6 @@ export const requireJwtSecret = () => {
 export const sessionCookieOptions = (): CookieOptions => ({
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.COOKIE_SECURE === 'true'
-        || (process.env.NODE_ENV === 'production' && process.env.COOKIE_SECURE !== 'false'),
     path: '/',
 })
 
